@@ -1,0 +1,32 @@
+name: Release
+
+# On a published release vX.Y.Z, move the major tag (vX) to it, so `uses: getjoystick/witcher-action@vX` gets the
+# release. dist is committed on main, so the release tag already contains the built action.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  major-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - name: Check the release tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Release tag must be vX.Y.Z, got $TAG"; exit 1; }
+          test -f dist/index.mjs || { echo "::error::dist/index.mjs is missing in $TAG"; exit 1; }
+          grep -q 'main: "dist/index.mjs"' action.yml
+      - name: Move the major tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          MAJOR="${TAG%%.*}"
+          git tag -f "$MAJOR" "$TAG"
+          git push -f origin "refs/tags/$MAJOR"

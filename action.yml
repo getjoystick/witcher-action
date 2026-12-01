@@ -1,33 +1,39 @@
 name: "Run API test with Witcher"
-description: "Deploy your API tests from GitHub using Witcher"
+description: "Run your Witcher API tests in GitHub Actions. Every test unit runs, the job summary lists each failure, and the step fails if a test unit failed."
 branding:
   icon: "check"
   color: "gray-dark"
 runs:
-  using: "node16"
-  main: "dist/index.js"
+  using: "node24"
+  main: "dist/index.mjs"
 inputs:
   source:
-    description: "The source of the test (`joystick` or `local`)"
+    description: "Where the test configs are: `joystick` or `local`."
     required: true
-
   secretJson:
-    description: "JSON containing the secrets for the test ()"
+    description: "The Witcher secrets file, as a JSON string (for example from a GitHub secret). Optional."
     required: false
-
   version:
-    description: "The version of the `witcher` to use (if not provided and not installed in the repo, the latest version will be used)"
+    description: "The witcher npm version to run. The default is the latest 0.4.x."
     required: false
-
-  # Joystick related only
+    default: "0.4"
+  stopOnFailure:
+    description: "`true` stops the run at the first test unit that fails. By default (`false`), all test units run, and the job summary lists every failure."
+    required: false
+    default: "false"
   apiKey:
-    description: "Joystick environment API key (more details at https://docs.getjoystick.com/api-reference-api-key/)"
+    description: "Joystick environment API key (source `joystick` only). Use a GitHub secret. The action gives it to Witcher in the WITCHER_API_KEY environment variable."
     required: false
   configId:
-    description: "Config ID in Joystick with root config"
+    description: "Joystick config ID of the setup config (source `joystick` only)."
     required: false
-
-  # Local related only
   localConfigPath:
-    description: "Path to the local root config file"
+    description: "Path to the local setup config file (source `local` only)."
     required: false
+outputs:
+  outcome:
+    description: "`passed`, `failed` (one or more test units failed) or `error` (Witcher could not run the tests)."
+  exit-code:
+    description: "Witcher's exit code: 0 passed, 1 test units failed, 2 could not run the tests."
+  report-path:
+    description: "Path of Witcher's JSON report (not set if Witcher did not write one)."
