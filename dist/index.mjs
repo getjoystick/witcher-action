@@ -20578,8 +20578,9 @@ async function main(deps) {
       await fs3.rm(secretsDir, { recursive: true, force: true });
     }
   }
-  const outcome = outcomeFromExitCode(exitCode);
   const report = await readReport(reportPath);
+  const didNotRun = exitCode !== 0 && !report;
+  const outcome = didNotRun ? "error" : outcomeFromExitCode(exitCode);
   deps.setOutput("outcome", outcome);
   deps.setOutput("exit-code", String(exitCode));
   if (report) {
@@ -20589,6 +20590,10 @@ async function main(deps) {
   if (outcome === "failed") {
     const counts = report ? `${report.summary.failed} of ${report.summary.total} test units` : "Test units";
     deps.setFailed(`${counts} failed. The job summary lists each failure and why it failed.`);
+  } else if (didNotRun && exitCode !== 2) {
+    deps.setFailed(
+      `Witcher did not run (exit code ${exitCode}, no report). Check the step log, for example for an npm error about the version.`
+    );
   } else if (outcome === "error") {
     deps.setFailed(`Witcher could not run the tests (exit code ${exitCode}). See the step log.`);
   }

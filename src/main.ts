@@ -61,8 +61,11 @@ export async function main(deps: Deps): Promise<void> {
     }
   }
 
-  const outcome = outcomeFromExitCode(exitCode);
   const report = await readReport(reportPath);
+  // npx also exits with 1 when it cannot install Witcher. Witcher writes its report whenever test units ran, so
+  // exit code 1 without a report is not failed test units.
+  const didNotRun = exitCode !== 0 && !report;
+  const outcome = didNotRun ? "error" : outcomeFromExitCode(exitCode);
   deps.setOutput("outcome", outcome);
   deps.setOutput("exit-code", String(exitCode));
   if (report) {
@@ -73,6 +76,10 @@ export async function main(deps: Deps): Promise<void> {
   if (outcome === "failed") {
     const counts = report ? `${report.summary.failed} of ${report.summary.total} test units` : "Test units";
     deps.setFailed(`${counts} failed. The job summary lists each failure and why it failed.`);
+  } else if (didNotRun && exitCode !== 2) {
+    deps.setFailed(
+      `Witcher did not run (exit code ${exitCode}, no report). Check the step log, for example for an npm error about the version.`,
+    );
   } else if (outcome === "error") {
     deps.setFailed(`Witcher could not run the tests (exit code ${exitCode}). See the step log.`);
   }

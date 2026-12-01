@@ -100,6 +100,15 @@ describe("main", () => {
     expect(recorded.summary).toContain("Witcher did not write a report.");
   });
 
+  it("is an error, not failed test units, when exit code 1 comes without a report (npx could not install Witcher)", async () => {
+    const { deps, recorded } = fakeDeps({ source: "local", localConfigPath: "./root.json" }, async () => 1);
+    await main(deps);
+    expect(recorded.outputs).toEqual({ outcome: "error", "exit-code": "1" });
+    expect(recorded.failed).toBe(
+      "Witcher did not run (exit code 1, no report). Check the step log, for example for an npm error about the version.",
+    );
+  });
+
   it("deletes the secrets file when the run throws", async () => {
     let secretsPath = "";
     const { deps } = fakeDeps({ source: "local", localConfigPath: "x", secretJson: "{}" }, async (_c, args) => {
