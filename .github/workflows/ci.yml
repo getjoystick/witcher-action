@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, test, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      # Workflows run the committed dist/index.mjs, so it must match the source.
+      - name: Check that dist is up to date
+        run: git diff --exit-code -- dist || (echo "::error::dist is out of date. Run npm run build and commit dist." && exit 1)
+
+  self-test:
+    name: Self test
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Local run (passes)
+        id: pass
+        uses: ./
+        with:
+          source: local
+          localConfigPath: ./test/success/root-jsonplaceholder.json
+
+      - name: Local run (fails, as expected)
+        id: fail
+        continue-on-error: true
+        uses: ./
+        with:
+          source: local
+          localConfigPath: ./test/fail/root-jsonplaceholder.json
+
+      - name: Joystick run
+        id: joystick
+        uses: ./
+        with:
+          source: joystick
+          apiKey: ${{ secrets.JOYSTICK_API_KEY }}
+          configId: "root-jsonplaceholder"
+
+      - name: Check the outputs
+        env:
+          PASS: ${{ steps.pass.outputs.outcome }}
+          FAIL: ${{ steps.fail.outputs.outcome }}
+          FAIL_CODE: ${{ steps.fail.outputs.exit-code }}
+          FAIL_STEP: ${{ steps.fail.outcome }}
+          FAIL_REPORT: ${{ steps.fail.outputs.report-path }}
+          JOYSTICK: ${{ steps.joystick.outputs.outcome }}
+        run: |
+          test "$PASS" = passed
+          test "$FAIL" = failed
+          test "$FAIL_CODE" = 1
+          test "$FAIL_STEP" = failure
+          test -s "$FAIL_REPORT"
+          test "$JOYSTICK" = passed
